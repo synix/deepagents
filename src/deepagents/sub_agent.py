@@ -21,15 +21,25 @@ class SubAgent(TypedDict):
     model_settings: NotRequired[dict[str, Any]]
 
 
+# 从_create_task_tool的实现可以看出, 每个subagent都是一个独立的ReAct agent
+# 这里传入的`instructions`就是传给`create_deep_agent()`的`instructions`，也就是用户指令, 只用在了创建`general-purpose`的subagent时作为其system prompt
 def _create_task_tool(tools, instructions, subagents: list[SubAgent], model, state_schema):
+    # 保存所有的subagents
+    # subagent_type -> agent(graph) 
+
+    # 从调用`create_react_agent()`传入`checkpointer=False`可以看出, subagent都是无状态的
     agents = {
         "general-purpose": create_react_agent(model, prompt=instructions, tools=tools, checkpointer=False)
     }
+
     tools_by_name = {}
+
     for tool_ in tools:
         if not isinstance(tool_, BaseTool):
             tool_ = tool(tool_)
         tools_by_name[tool_.name] = tool_
+
+    # 缺省是没有subagents的，所以这里暂且跳过
     for _agent in subagents:
         if "tools" in _agent:
             _tools = [tools_by_name[t] for t in _agent["tools"]]
@@ -50,6 +60,10 @@ def _create_task_tool(tools, instructions, subagents: list[SubAgent], model, sta
         f"- {_agent['name']}: {_agent['description']}" for _agent in subagents
     ]
 
+    # 如何理解task tool?
+
+    # task tool从外观和实现来看，就是一个司空见惯的tool,
+    # 但是不像普通的tool，它不是简单的调用external API和retrieval system，而是launch一个subagent的(也就是invoke一个agent graph)
     @tool(
         description=TASK_DESCRIPTION_PREFIX.format(other_agents=other_agents_string)
         + TASK_DESCRIPTION_SUFFIX
@@ -65,6 +79,7 @@ def _create_task_tool(tools, instructions, subagents: list[SubAgent], model, sta
         sub_agent = agents[subagent_type]
         state["messages"] = [{"role": "user", "content": description}]
         result = await sub_agent.ainvoke(state)
+        # 从这里可以看出, subagent返回的结果, 也就是其state里files和messages的最终值
         return Command(
             update={
                 "files": result.get("files", {}),

@@ -1,10 +1,15 @@
 import os
 from typing import Literal
-
 from tavily import TavilyClient
-
-
 from deepagents import create_deep_agent, SubAgent
+from langchain_deepseek import ChatDeepSeek
+from dotenv import load_dotenv
+
+load_dotenv()
+
+deepseek_api_key = os.getenv("DEEPSEEK_API_KEY")
+
+llm = ChatDeepSeek(model="deepseek-chat")
  
 # It's best practice to initialize the client once and reuse it.
 tavily_client = TavilyClient(api_key=os.environ["TAVILY_API_KEY"])
@@ -12,15 +17,18 @@ tavily_client = TavilyClient(api_key=os.environ["TAVILY_API_KEY"])
 # Search tool to use to do research
 def internet_search(
     query: str,
-    max_results: int = 5,
+    max_results: int = 3, # 从5减为3，降低input tokens
     topic: Literal["general", "news", "finance"] = "general",
     include_raw_content: bool = False,
 ):
     """Run a web search"""
+
+    # See https://docs.tavily.com/sdk/python/reference#tavily-search
     search_docs = tavily_client.search(
         query,
         max_results=max_results,
         include_raw_content=include_raw_content,
+        chunks_per_source=1, # 从缺省值3减少为1, 减少input tokens
         topic=topic,
     )
     return search_docs
@@ -160,7 +168,12 @@ Use this to run an internet search for a given query. You can specify the number
 
 # Create the agent
 agent = create_deep_agent(
-    [internet_search],
-    research_instructions,
+    model=llm,
+    tools=[internet_search],
+    instructions=research_instructions,
     subagents=[critique_sub_agent, research_sub_agent],
 ).with_config({"recursion_limit": 1000})
+
+# Invoke the agent
+result = agent.invoke({"messages": [{"role": "user", "content": "what is langgraph?"}]}, { "recursion_limit": 2 })
+result["messages"][-1].pretty_print()

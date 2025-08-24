@@ -12,6 +12,9 @@ from langgraph.prebuilt import create_react_agent
 StateSchema = TypeVar("StateSchema", bound=DeepAgentState)
 StateSchemaType = Type[StateSchema]
 
+# 这里的tools:
+# write_todos, 对应调用 tools.py 里的`write_todos()`函数
+# task, 对应调用 tools.py 里的`task()`函数
 base_prompt = """You have access to a number of standard tools
 
 ## `write_todos`
@@ -59,18 +62,33 @@ def create_deep_agent(
         checkpointer: Optional checkpointer for persisting agent state between runs.
     """
     
+    # parent agent的system prompt: 
+    # 其中 base_prompt里再次强调了parent agent的两个核心tool:
+    # 1. write_todos, 核心的planning tool
+    # 2. task: 核心的launch subagent tool
     prompt = instructions + base_prompt
+
+    # built_in_tools是deepagents内置的5个tools,
+    # create_deep_agent()里会把这内置的5个tools，已经动态创建的task tool，和用户传入的`tools`合并起来
     built_in_tools = [write_todos, write_file, read_file, ls, edit_file]
+
+    # 未传入大模型`model`的情况下, deepagents会使用缺省使用claude-sonnet-4
     if model is None:
         model = get_default_model()
+
+    # graph的state_schema为DeepAgentState
     state_schema = state_schema or DeepAgentState
+
+    # 动态创建task tool
     task_tool = _create_task_tool(
         list(tools) + built_in_tools,
         instructions,
-        subagents or [],
+    subagents or [],
         model,
         state_schema
     )
+
+    # parent agent里=会把这内置的5个tools，动态创建的task tool，和用户传入的`tools`全部合并起来
     all_tools = built_in_tools + list(tools) + [task_tool]
     
     # Should never be the case that both are specified
@@ -86,6 +104,7 @@ def create_deep_agent(
     else:
         selected_post_model_hook = None
     
+    # 所以parent agent和subagent都实现为了一个ReAct agent
     return create_react_agent(
         model,
         prompt=prompt,

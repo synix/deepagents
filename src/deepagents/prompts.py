@@ -1,3 +1,7 @@
+# 这个prompt用在 write_todos tool 的description
+# 也就是在需要更新DeepAgentState中的todos列表时, 调用 write_todos tool
+# 这里所谓的更新，包括创建Todo, 和mark Todo的状态(pending/in_progress/completed)
+# 其实任务拆分和执行, 都是大模型来执行的, DeepAgentState中的todos列表只是保存任务的拆分和执行状态，给用户实时的进度感知吧🤦‍♂️
 WRITE_TODOS_DESCRIPTION = """Use this tool to create and manage a structured task list for your current work session. This helps you track progress, organize complex tasks, and demonstrate thoroughness to the user.
 It also helps the user understand the progress of the task and overall progress of their requests.
 
@@ -183,6 +187,11 @@ The assistant did not use the todo list because this is a single information loo
 
 When in doubt, use this tool. Being proactive with task management demonstrates attentiveness and ensures you complete all requirements successfully."""
 
+
+# 接下来的`TASK_DESCRIPTION_PREFIX`和`TASK_DESCRIPTION_SUFFIX`拼接起来，作为动态创建的task tool的description
+# ***task tool是用来launch subagent的***
+# 使用task tool时, 必须传入subagent_type(比如`general-purpose`, `content-reviewer`)
+# 其中`other_agents`是用户自定义的subagents, deepagents默认情况下只有一个subagent，name(也就是subagent_type)为`general-purpose`, 冒号后为`general-purpose` subagent的description
 TASK_DESCRIPTION_PREFIX = """Launch a new agent to handle complex, multi-step tasks autonomously. 
 
 Available agent types and the tools they have access to:
@@ -190,6 +199,7 @@ Available agent types and the tools they have access to:
 {other_agents}
 """
 
+# 这个description里，给出了3个subagents的实例，即`content-reviewer`, `greeting-responder`, `research-analyst`
 TASK_DESCRIPTION_SUFFIX = """When using the Task tool, you must specify a subagent_type parameter to select which agent type to use.
 
 When to use the Agent tool:
@@ -255,6 +265,7 @@ Since the user is greeting, use the greeting-responder agent to respond with a f
 </commentary>
 assistant: "I'm going to use the Task tool to launch with the greeting-responder agent"
 </example>"""
+
 EDIT_DESCRIPTION = """Performs exact string replacements in files. 
 
 Usage:
@@ -264,6 +275,7 @@ Usage:
 - Only use emojis if the user explicitly requests it. Avoid adding emojis to files unless asked.
 - The edit will FAIL if `old_string` is not unique in the file. Either provide a larger string with more surrounding context to make it unique or use `replace_all` to change every instance of `old_string`. 
 - Use `replace_all` for replacing and renaming strings across the file. This parameter is useful if you want to rename a variable for instance."""
+
 TOOL_DESCRIPTION = """Reads a file from the local filesystem. You can access any file directly by using this tool.
 Assume this tool is able to read all files on the machine. If the User provides a path to a file assume that path is valid. It is okay to read a file that does not exist; an error will be returned.
 
